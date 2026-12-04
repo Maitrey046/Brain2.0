@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Brain Explorer · Interactive 3D model of the human brain</title>
-  <meta name="description" content="Rotate, zoom and explore a 3D model of the human brain. Select regions to learn what they do and watch simplified animations of sensory input, movement, memory, emotion and attention.">
+  <meta name="description" content="Rotate, zoom and explore a 3D model of the human brain. Search brain regions, explore six animated brain processes and test your knowledge with a ten-question quiz.">
   <meta name="theme-color" content="#0a1020">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/styles.css">
@@ -72,9 +72,15 @@
       <div class="tabs" role="tablist" aria-label="Explore by">
         <button type="button" class="tab" role="tab" id="tab-regions" aria-controls="pane-regions" aria-selected="true">Regions</button>
         <button type="button" class="tab" role="tab" id="tab-processes" aria-controls="pane-processes" aria-selected="false" tabindex="-1">Processes</button>
+        <button type="button" class="tab" role="tab" id="tab-quiz" aria-controls="pane-quiz" aria-selected="false" tabindex="-1">Quiz</button>
       </div>
 
       <div class="pane" id="pane-regions" role="tabpanel" aria-labelledby="tab-regions">
+        <div class="region-search">
+          <label class="sr-only" for="region-search">Search brain regions and functions</label>
+          <input id="region-search" type="search" placeholder="Search regions or functions…" autocomplete="off" spellcheck="false">
+          <p class="muted small" id="region-search-status" aria-live="polite">Explore all 9 regions.</p>
+        </div>
         <div id="region-list"></div>
         <article class="card" id="region-detail" aria-live="polite"></article>
       </div>
@@ -82,6 +88,17 @@
       <div class="pane" id="pane-processes" role="tabpanel" aria-labelledby="tab-processes" hidden>
         <div class="chips" id="process-list" role="group" aria-label="Brain processes"></div>
         <article class="card" id="process-detail"></article>
+      </div>
+
+      <div class="pane" id="pane-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+        <div id="quiz-content" aria-live="polite">
+          <article class="card quiz-intro">
+            <p class="eyebrow">Knowledge check</p>
+            <h2>Test your brain knowledge</h2>
+            <p>Ten questions on the regions and functions in this explorer. You’ll get an explanation after every answer.</p>
+            <button type="button" class="btn btn--primary">Start quiz</button>
+          </article>
+        </div>
       </div>
 
       <details class="legend" id="legend">

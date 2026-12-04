@@ -10,13 +10,15 @@ It is a plain static site: no build step, no server, no database, no external 3D
 
 - Labelled regions: frontal, parietal, temporal and occipital lobes, cerebellum, brainstem, hippocampus, amygdala, thalamus
 - Select by clicking the model, clicking a label, or using the list; info card shows location and main functions
-- Five step-by-step processes with play/pause, back/next and glowing signal pathways
+- Six step-by-step processes (including language) with play/pause, back/next and glowing signal pathways
+- Search regions by name, location or function
+- Ten-question quiz with instant explanations, a score and links to review missed regions
 - Controls: Labels, See inside (see-through cortex), Auto-rotate, Reset camera, Whole brain
 - Responsive layout, keyboard support, visible focus, screen-reader announcements, reduced-motion support
 - Fallback message (and a fully readable panel) if WebGL is unavailable
 
 ### Keyboard
-Tab to the 3D view, then: arrows rotate, `+` / `-` zoom, Shift + arrows pan, `R` resets the camera. `Esc` returns to the whole brain from anywhere. Everything else is reachable with Tab and Enter/Space.
+Tab to the 3D view, then: arrows rotate, `+` / `-` zoom, Shift + arrows pan, `R` resets the camera. `Esc` returns to the whole brain from anywhere. Everything else is reachable with Tab and Enter/Space. The Regions tab includes search; the Quiz tab offers a ten-question knowledge check.
 
 ## Project layout
 
@@ -65,9 +67,13 @@ All asset URLs are relative (`./vendor/...`, `./js/...`), so the site works unde
 
 ## Customising
 
-- Text, colours and processes: `js/data.js`
+- Text, colours, processes and quiz questions: `js/data.js`
 - Brain shape (fold density, lobe boundaries): constants at the top of `js/brainModel.js` and the noise frequencies in `buildHemisphere`
 - Mesh detail: `buildBrain({ detail })` in `js/viewer.js` (56 desktop, 40 touch devices)
+
+## Further reading
+
+The language walkthrough uses the classical Broca/Wernicke landmarks as a simplified introduction. Current research describes a connected language network spanning frontal and temporal regions: [The language network as a natural kind within the broader landscape of the human brain (Nature Reviews Neuroscience, 2024)](https://www.nature.com/articles/s41583-024-00802-4).
 
 ## Credits
 Three.js (MIT, see `vendor/LICENSE-three.txt`). Simplex noise algorithm by Stefan Gustavson (public domain).
