@@ -1,0 +1,306 @@
+// Procedural, anatomically inspired brain model. No external 3D assets are needed:
+// every shape is generated in the browser, so nothing can 404 under a GitHub Pages project path.
+//
+// Axes: +x = brain's right, +y = up, +z = front (anterior). One unit is roughly 1.9 cm.
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createNoise3D } from './noise.js';
+import { REGIONS } from './data.js';
+
+const C = { cx: 1.25, cy: 0.3, ax: 2.65, ay: 2.75, az: 4.55, gap: 0.09, lower: 0.78 };
+
+const sm = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const gauss = (x, w) => Math.exp(-(x * x) / (w * w));
+
+/** Which lobe a point belongs to, from its direction on the unit sphere (dx lateral, dy up, dz front). */
+function lobeOf(dx, dy, dz) {
+  if (dz < -0.62) return 'occipital';
+  const sylvian = -0.1 - 0.3 * dz;
+  if (dy < sylvian && dz < 0.7) return 'temporal';
+  return dz > 0.16 + 0.3 * (1 - dy) ? 'frontal' : 'parietal';
+}
+
+function cleanSphere(detail) {
+  let g = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g, 1e-4);
+  return g;
+}
+
+/** One cerebral hemisphere, split into four lobe geometries that share vertex data. */
+function buildHemisphere(sx, detail) {
+  const g = cleanSphere(detail);
+  const pos = g.attributes.position;
+  const n = pos.count;
+  const dirs = new Float32Array(pos.array);
+  const A = pos.array;
+  const noise = createNoise3D(sx > 0 ? 7 : 19);
+
+  for (let i = 0; i < n; i++) {
+    const dx = dirs[i * 3], dy = dirs[i * 3 + 1], dz = dirs[i * 3 + 2];
+
+    // Overall shape: a rounded ellipsoid with a temporal bulge, narrowed poles and a flatter underside.
+    const bulge = 0.3 * gauss(dy + 0.55, 0.36) * sm(0.05, 0.7, dx) * gauss(dz - 0.1, 0.6);
+    const rr = 1 + bulge;
+    const hx = (1 - 0.16 * sm(0.2, 1, dz)) * (1 - 0.2 * sm(0.35, 1, -dz));
+    const hy = (1 - 0.2 * sm(0.55, 1, dz)) * (1 - 0.06 * sm(0.5, 1, -dz));
+    const ayEff = C.ay * (C.lower + (1 - C.lower) * sm(-0.45, 0.35, dy));
+    let lx = C.ax * dx * rr * hx;
+    let ly = ayEff * dy * rr * hy;
+    let lz = C.az * dz * rr;
+
+    // Approximate outward normal for displacing the surface.
+    let nx = dx / C.ax, ny = dy / ayEff, nz = dz / C.az;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+
+    // Gyri and sulci: thin creases where a low-frequency noise field crosses zero.
+    const f = noise(dx * 2.7, dy * 2.7, dz * 2.7) * 0.75 + noise(dx * 5.6 + 9, dy * 5.6, dz * 5.6) * 0.3;
+    const crease = 1 - sm(0, 0.14, Math.abs(f));
+    let disp = -0.22 * crease + 0.04 * sm(0.1, 0.45, Math.abs(f));
+
+    // Major grooves: lateral (Sylvian) fissure, central sulcus, parieto-occipital sulcus.
+    const lat = sm(0.1, 0.5, dx);
+    const sylvian = gauss(dy - (-0.1 - 0.3 * dz), 0.085) * lat * sm(-0.6, -0.25, dz) * (1 - sm(0.62, 0.82, dz));
+    const central = gauss(dz - (0.16 + 0.3 * (1 - dy)), 0.055) * sm(0.15, 0.4, dy);
+    const parietoOcc = gauss(dz + 0.62, 0.055) * sm(-0.5, 0.2, dy);
+    disp -= 0.46 * sylvian + 0.28 * central + 0.22 * parietoOcc;
+
+    lx += nx * disp; ly += ny * disp; lz += nz * disp;
+
+    // Flat medial wall facing the longitudinal fissure, with a softened rim.
+    const t = C.cx + lx - C.gap;
+    const xw = C.gap + 0.5 * (t + Math.sqrt(t * t + 0.25));
+    A[i * 3] = sx > 0 ? xw : -xw;
+    A[i * 3 + 1] = C.cy + ly;
+    A[i * 3 + 2] = lz;
+  }
+
+  const idx = g.index.array;
+  if (sx < 0) {
+    for (let i = 0; i < idx.length; i += 3) { const tmp = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = tmp; }
+  }
+  g.computeVertexNormals();
+
+  const buckets = { frontal: [], parietal: [], temporal: [], occipital: [] };
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    const ex = dirs[a * 3] + dirs[b * 3] + dirs[c * 3];
+    const ey = dirs[a * 3 + 1] + dirs[b * 3 + 1] + dirs[c * 3 + 1];
+    const ez = dirs[a * 3 + 2] + dirs[b * 3 + 2] + dirs[c * 3 + 2];
+    const l = Math.hypot(ex, ey, ez) || 1;
+    buckets[lobeOf(ex / l, ey / l, ez / l)].push(a, b, c);
+  }
+
+  const lobes = {};
+  for (const [name, list] of Object.entries(buckets)) {
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', g.attributes.position);
+    lg.setAttribute('normal', g.attributes.normal);
+    lg.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
+    lg.computeBoundingSphere();
+    lg.computeBoundingBox();
+    lobes[name] = lg;
+  }
+  return lobes;
+}
+
+function buildCerebellum(detail) {
+  const g = cleanSphere(Math.max(24, Math.round(detail * 0.8)));
+  const pos = g.attributes.position;
+  const A = pos.array;
+  const noise = createNoise3D(31);
+  const R = { x: 2.2, y: 0.95, z: 1.6 };
+  const center = [0, -1.7, -2.75];
+  for (let i = 0; i < pos.count; i++) {
+    const dx = A[i * 3], dy = A[i * 3 + 1], dz = A[i * 3 + 2];
+    // Slightly flattened top and a tapered lower edge.
+    const yScale = dy > 0 ? 0.85 : 1;
+    let x = dx * R.x, y = dy * R.y * yScale, z = dz * R.z;
+    let nx = dx / R.x, ny = dy / (R.y * yScale), nz = dz / R.z;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    // Fine horizontal folds (folia).
+    const phase = y * 15 + 2.2 * noise(dx * 1.3, dy * 1.3, dz * 1.3) + x * x * 0.18;
+    const c = 1 - Math.abs(Math.sin(phase));
+    const disp = -0.085 * sm(0.5, 1, c) + 0.02 * noise(dx * 6, dy * 6, dz * 6);
+    A[i * 3] = center[0] + x + nx * disp;
+    A[i * 3 + 1] = center[1] + y + ny * disp;
+    A[i * 3 + 2] = center[2] + z + nz * disp;
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Tube with a varying radius along a curve, closed at both ends. */
+function taperedTube(curve, radiusAt, segs = 72, radial = 28) {
+  const frames = curve.computeFrenetFrames(segs, false);
+  const P = [];
+  const I = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = curve.getPointAt(t);
+    const N = frames.normals[i], B = frames.binormals[i];
+    const r = radiusAt(t);
+    for (let j = 0; j < radial; j++) {
+      const a = (j / radial) * Math.PI * 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      P.push(p.x + r * (c * N.x + s * B.x), p.y + r * (c * N.y + s * B.y), p.z + r * (c * N.z + s * B.z));
+    }
+  }
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * radial + j, b = i * radial + ((j + 1) % radial);
+      const c = (i + 1) * radial + j, d = (i + 1) * radial + ((j + 1) % radial);
+      I.push(a, b, d, a, d, c);
+    }
+  }
+  const addCap = (t, flip) => {
+    const p = curve.getPointAt(t);
+    const ci = P.length / 3;
+    P.push(p.x, p.y, p.z);
+    const base = t === 0 ? 0 : segs * radial;
+    for (let j = 0; j < radial; j++) {
+      const a = base + j, b = base + ((j + 1) % radial);
+      if (flip) I.push(ci, b, a); else I.push(ci, a, b);
+    }
+  };
+  addCap(1, false);
+  addCap(0, true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  return g;
+}
+
+function makeMaterial(color) {
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness: 0.56,
+    metalness: 0,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.55,
+    emissive: color,
+    emissiveIntensity: 0,
+  });
+}
+
+/**
+ * Builds the whole model.
+ * Returns { root, regionMeshes, materials, anchors } where anchors[id] = { pos, normal } for the right side
+ * (mirror x for the left side).
+ */
+export function buildBrain({ detail = 56 } = {}) {
+  const root = new THREE.Group();
+  const regionMeshes = {};
+  const materials = {};
+  for (const r of REGIONS) {
+    materials[r.id] = makeMaterial(r.color);
+    regionMeshes[r.id] = [];
+  }
+  const add = (id, mesh, side) => {
+    mesh.userData.region = id;
+    mesh.userData.side = side;
+    root.add(mesh);
+    regionMeshes[id].push(mesh);
+    return mesh;
+  };
+
+  // Cerebral cortex
+  for (const sx of [1, -1]) {
+    const lobes = buildHemisphere(sx, detail);
+    for (const [id, geo] of Object.entries(lobes)) add(id, new THREE.Mesh(geo, materials[id]), sx);
+  }
+
+  // Cerebellum
+  add('cerebellum', new THREE.Mesh(buildCerebellum(detail), materials.cerebellum), 0);
+
+  // Brainstem with a pons bulge, tapering into the spinal cord.
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.1, -0.1),
+    new THREE.Vector3(0, -0.9, -0.3),
+    new THREE.Vector3(0, -1.8, -0.55),
+    new THREE.Vector3(0, -2.8, -0.8),
+    new THREE.Vector3(0, -3.9, -1.05),
+  ]);
+  const stemKeys = [[0, 0.58], [0.12, 0.62], [0.3, 0.84], [0.45, 0.76], [0.62, 0.52], [0.8, 0.38], [1, 0.3]];
+  const stemRadius = (t) => {
+    for (let i = 1; i < stemKeys.length; i++) {
+      if (t <= stemKeys[i][0]) {
+        const [t0, r0] = stemKeys[i - 1], [t1, r1] = stemKeys[i];
+        const u = sm(0, 1, (t - t0) / (t1 - t0));
+        return r0 + (r1 - r0) * u;
+      }
+    }
+    return 0.3;
+  };
+  add('brainstem', new THREE.Mesh(taperedTube(stemCurve, stemRadius, 80, 32), materials.brainstem), 0);
+
+  // Paired deep structures (right-hand geometry, mirrored with a negative x scale).
+  const hippoCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(1.85, -1.18, 0.75),
+    new THREE.Vector3(1.95, -1.12, 0.15),
+    new THREE.Vector3(1.9, -0.95, -0.55),
+    new THREE.Vector3(1.7, -0.55, -1.2),
+    new THREE.Vector3(1.35, 0.0, -1.75),
+    new THREE.Vector3(0.95, 0.55, -2.0),
+  ], false, 'centripetal');
+  const hippoGeo = taperedTube(hippoCurve, (t) => (0.27 - 0.12 * t) * (1 + 0.1 * Math.sin(t * 34) * (1 - 0.5 * t)), 90, 24);
+  const thalGeo = new THREE.SphereGeometry(1, 44, 30);
+  const amyGeo = new THREE.SphereGeometry(1, 36, 24);
+  for (const sx of [1, -1]) {
+    const h = add('hippocampus', new THREE.Mesh(hippoGeo, materials.hippocampus), sx);
+    h.scale.x = sx;
+    const t = add('thalamus', new THREE.Mesh(thalGeo, materials.thalamus), sx);
+    t.position.set(sx * 0.62, 0.32, -0.3);
+    t.scale.set(0.52 * sx, 0.5, 0.85);
+    t.rotation.y = sx * -0.18;
+    const a = add('amygdala', new THREE.Mesh(amyGeo, materials.amygdala), sx);
+    a.position.set(sx * 1.8, -1.08, 1.2);
+    a.scale.set(0.32 * sx, 0.3, 0.34);
+  }
+
+  root.updateMatrixWorld(true);
+
+  // Anchors: points on (or in) each region used for labels and signal pathways.
+  const ray = new THREE.Raycaster();
+  const surfaceAnchor = (id, origin, dirWorld) => {
+    const d = dirWorld.clone().normalize();
+    ray.set(origin.clone().addScaledVector(d, 25), d.clone().negate());
+    const targets = regionMeshes[id].filter((m) => m.userData.side >= 0);
+    const hit = ray.intersectObjects(targets, false)[0];
+    if (!hit) return { pos: origin.clone(), normal: d };
+    const nrm = hit.face.normal.clone().normalize();
+    return { pos: hit.point.clone().addScaledVector(nrm, 0.05), normal: nrm };
+  };
+
+  const anchors = {};
+  for (const r of REGIONS) {
+    if (r.group === 'cortex') {
+      const [dx, dy, dz] = r.dir;
+      const ayEff = C.ay * (dy < 0 ? C.lower : 1);
+      anchors[r.id] = surfaceAnchor(
+        r.id,
+        new THREE.Vector3(C.cx, C.cy, 0),
+        new THREE.Vector3(C.ax * dx, ayEff * dy, C.az * dz),
+      );
+    }
+  }
+  anchors.cerebellum = surfaceAnchor('cerebellum', new THREE.Vector3(0, -1.7, -2.75), new THREE.Vector3(1, -0.15, -0.55));
+  anchors.brainstem = surfaceAnchor('brainstem', new THREE.Vector3(0, -2.2, -0.65), new THREE.Vector3(1, 0, 0.15));
+  // Deep structures: centre points.
+  anchors.hippocampus = { pos: new THREE.Vector3(1.9, -0.95, -0.55), normal: null };
+  anchors.amygdala = { pos: new THREE.Vector3(1.8, -1.08, 1.2), normal: null };
+  anchors.thalamus = { pos: new THREE.Vector3(0.62, 0.32, -0.3), normal: null };
+  // Pathway ends for midline structures sit inside the structure rather than on its skin.
+  anchors.brainstem.inner = new THREE.Vector3(0, -1.3, -0.45);
+  anchors.cerebellum.inner = new THREE.Vector3(0.9, -1.7, -2.75);
+  for (const r of REGIONS) if (r.group === 'cortex') anchors[r.id].inner = anchors[r.id].pos.clone();
+
+  return { root, regionMeshes, materials, anchors };
+}
