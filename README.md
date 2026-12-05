@@ -8,17 +8,29 @@ It is a plain static site: no build step, no server, no database, no external 3D
 
 ## Features
 
-- Labelled regions: frontal, parietal, temporal and occipital lobes, cerebellum, brainstem, hippocampus, amygdala, thalamus
-- Select by clicking the model, clicking a label, or using the list; info card shows location and main functions
-- Six step-by-step processes (including language) with play/pause, back/next and glowing signal pathways
-- Search regions by name, location or function
-- Ten-question quiz with instant explanations, a score and links to review missed regions
-- Controls: Labels, See inside (see-through cortex), Auto-rotate, Reset camera, Whole brain
-- Responsive layout, keyboard support, visible focus, screen-reader announcements, reduced-motion support
-- Fallback message (and a fully readable panel) if WebGL is unavailable
+**Anatomy**
+- 18 selectable regions: the four lobes, cerebellum, brainstem, hippocampus, amygdala, thalamus, hypothalamus, basal ganglia, corpus callosum, plus cortex areas (primary motor, somatosensory, Broca's, Wernicke's, auditory, primary visual)
+- Click the model, click a label, hover for a name tooltip, search, or use the list; each region has location, functions, a "Did you know?" fact and links to the processes it takes part in
+
+**Processes** (4-step animated sequences with play/pause, back/next, glowing pathways with direction arrows)
+Sensory input, Movement, Memory formation, Emotion, Attention, Language, Vision, Pain, Reward and habits, Stress response, Sleep and wake
+
+**Learning tools**
+- Guided tour through 12 structures
+- 10-question quiz ("which region is highlighted?" and "which region does this?")
+- Shareable links: the URL records the selected region or process step, e.g. `#r=hippocampus` or `#p=memory&s=3`
+
+**View controls**
+Labels, See inside, Auto-rotate, Reset camera, Whole brain, Save image (PNG), light/dark theme (follows your system by default), camera presets (left, right, top, bottom, front, back), cortex opacity slider, functional-area overlay, and left/right hemisphere toggles
+
+**Quality**
+Responsive layout, keyboard support, visible focus, screen-reader announcements, reduced-motion support, and a readable fallback panel if WebGL is unavailable
 
 ### Keyboard
-Tab to the 3D view, then: arrows rotate, `+` / `-` zoom, Shift + arrows pan, `R` resets the camera. `Esc` returns to the whole brain from anywhere. Everything else is reachable with Tab and Enter/Space. The Regions tab includes search; the Quiz tab offers a ten-question knowledge check.
+Tab to the 3D view, then: arrows rotate, `+` / `-` zoom, Shift + arrows pan, `R` resets the camera. `Esc` returns to the whole brain from anywhere. Everything else is reachable with Tab and Enter/Space.
+
+### Share links
+`index.html#r=amygdala` opens with a region selected; `index.html#p=emotion&s=2` opens a process at step 2.
 
 ## Project layout
 
@@ -67,13 +79,9 @@ All asset URLs are relative (`./vendor/...`, `./js/...`), so the site works unde
 
 ## Customising
 
-- Text, colours, processes and quiz questions: `js/data.js`
+- Text, colours, facts, tour order and processes: `js/data.js` (add a process by adding an object with steps and `[from, to]` pathways)
 - Brain shape (fold density, lobe boundaries): constants at the top of `js/brainModel.js` and the noise frequencies in `buildHemisphere`
 - Mesh detail: `buildBrain({ detail })` in `js/viewer.js` (56 desktop, 40 touch devices)
-
-## Further reading
-
-The language walkthrough uses the classical Broca/Wernicke landmarks as a simplified introduction. Current research describes a connected language network spanning frontal and temporal regions: [The language network as a natural kind within the broader landscape of the human brain (Nature Reviews Neuroscience, 2024)](https://www.nature.com/articles/s41583-024-00802-4).
 
 ## Credits
 Three.js (MIT, see `vendor/LICENSE-three.txt`). Simplex noise algorithm by Stefan Gustavson (public domain).

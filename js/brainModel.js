@@ -23,6 +23,22 @@ function lobeOf(dx, dy, dz) {
   return dz > 0.16 + 0.3 * (1 - dy) ? 'frontal' : 'parietal';
 }
 
+/** Functional areas painted on the cortex, from the same unit-sphere direction. */
+function areaOf(dx, dy, dz, sx) {
+  const yc = -0.1 - 0.3 * dz;
+  const zc = 0.16 + 0.3 * (1 - dy);
+  if (dz < -0.82 && dy > -0.5 && dy < 0.6) return 'visual';
+  if (dy > 0.1 && dz < 0.7) {
+    const k = dz - zc;
+    if (k > 0.04 && k < 0.2) return 'motor';
+    if (k < -0.04 && k > -0.2) return 'somatosensory';
+  }
+  if (dx > 0.2 && dz > -0.15 && dz < 0.3 && dy < yc - 0.02 && dy > yc - 0.22) return 'auditory';
+  if (sx < 0 && dx > 0.35 && dz > 0.35 && dz < 0.62 && dy > yc + 0.03 && dy < yc + 0.3) return 'broca';
+  if (sx < 0 && dx > 0.35 && dz > -0.5 && dz < -0.15 && dy > yc - 0.2 && dy < yc + 0.15) return 'wernicke';
+  return null;
+}
+
 function cleanSphere(detail) {
   let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
@@ -96,6 +112,32 @@ function buildHemisphere(sx, detail) {
     buckets[lobeOf(ex / l, ey / l, ez / l)].push(a, b, c);
   }
 
+  // Area patches: copies of the surface nudged outward so they sit on top of the lobe meshes.
+  const nrm = g.attributes.normal.array;
+  const pushed = new Float32Array(A.length);
+  for (let i = 0; i < A.length; i++) pushed[i] = A[i] + nrm[i] * 0.04;
+  const pushedAttr = new THREE.BufferAttribute(pushed, 3);
+  const areaBuckets = {};
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    const ex = dirs[a * 3] + dirs[b * 3] + dirs[c * 3];
+    const ey = dirs[a * 3 + 1] + dirs[b * 3 + 1] + dirs[c * 3 + 1];
+    const ez = dirs[a * 3 + 2] + dirs[b * 3 + 2] + dirs[c * 3 + 2];
+    const l = Math.hypot(ex, ey, ez) || 1;
+    const area = areaOf(ex / l, ey / l, ez / l, sx);
+    if (area) (areaBuckets[area] ||= []).push(a, b, c);
+  }
+  const patches = {};
+  for (const [name, list] of Object.entries(areaBuckets)) {
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', pushedAttr);
+    pg.setAttribute('normal', g.attributes.normal);
+    pg.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1));
+    pg.computeBoundingSphere();
+    pg.computeBoundingBox();
+    patches[name] = pg;
+  }
+
   const lobes = {};
   for (const [name, list] of Object.entries(buckets)) {
     const lg = new THREE.BufferGeometry();
@@ -106,7 +148,7 @@ function buildHemisphere(sx, detail) {
     lg.computeBoundingBox();
     lobes[name] = lg;
   }
-  return lobes;
+  return { lobes, patches };
 }
 
 function buildCerebellum(detail) {
@@ -137,7 +179,7 @@ function buildCerebellum(detail) {
 }
 
 /** Tube with a varying radius along a curve, closed at both ends. */
-function taperedTube(curve, radiusAt, segs = 72, radial = 28) {
+function taperedTube(curve, radiusAt, segs = 72, radial = 28, widthAt = () => 1) {
   const frames = curve.computeFrenetFrames(segs, false);
   const P = [];
   const I = [];
@@ -146,9 +188,10 @@ function taperedTube(curve, radiusAt, segs = 72, radial = 28) {
     const p = curve.getPointAt(t);
     const N = frames.normals[i], B = frames.binormals[i];
     const r = radiusAt(t);
+    const w = widthAt(t);
     for (let j = 0; j < radial; j++) {
       const a = (j / radial) * Math.PI * 2;
-      const c = Math.cos(a), s = Math.sin(a);
+      const c = Math.cos(a), s = Math.sin(a) * w;
       P.push(p.x + r * (c * N.x + s * B.x), p.y + r * (c * N.y + s * B.y), p.z + r * (c * N.z + s * B.z));
     }
   }
@@ -201,6 +244,11 @@ export function buildBrain({ detail = 56 } = {}) {
   const materials = {};
   for (const r of REGIONS) {
     materials[r.id] = makeMaterial(r.color);
+    if (r.group === 'area') {
+      materials[r.id].polygonOffset = true;
+      materials[r.id].polygonOffsetFactor = -2;
+      materials[r.id].polygonOffsetUnits = -2;
+    }
     regionMeshes[r.id] = [];
   }
   const add = (id, mesh, side) => {
@@ -213,8 +261,9 @@ export function buildBrain({ detail = 56 } = {}) {
 
   // Cerebral cortex
   for (const sx of [1, -1]) {
-    const lobes = buildHemisphere(sx, detail);
+    const { lobes, patches } = buildHemisphere(sx, detail);
     for (const [id, geo] of Object.entries(lobes)) add(id, new THREE.Mesh(geo, materials[id]), sx);
+    for (const [id, geo] of Object.entries(patches)) add(id, new THREE.Mesh(geo, materials[id]), sx);
   }
 
   // Cerebellum
@@ -265,18 +314,56 @@ export function buildBrain({ detail = 56 } = {}) {
     a.scale.set(0.32 * sx, 0.3, 0.34);
   }
 
+  // Hypothalamus (paired), basal ganglia (putamen + caudate, paired) and corpus callosum (midline arch).
+  const caudateCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(1.0, 0.95, 1.1), new THREE.Vector3(1.25, 1.3, 0.5), new THREE.Vector3(1.35, 1.2, -0.4),
+    new THREE.Vector3(1.2, 0.8, -1.2), new THREE.Vector3(0.95, 0.2, -1.7),
+  ], false, 'centripetal');
+  const caudateGeo = taperedTube(caudateCurve, (t) => 0.3 - 0.21 * t, 60, 20);
+  for (const sx of [1, -1]) {
+    const hy = add('hypothalamus', new THREE.Mesh(amyGeo, materials.hypothalamus), sx);
+    hy.position.set(sx * 0.28, -0.58, 0.4);
+    hy.scale.set(0.28 * sx, 0.24, 0.36);
+    const pu = add('basal', new THREE.Mesh(thalGeo, materials.basal), sx);
+    pu.position.set(sx * 1.95, 0.1, 0.35);
+    pu.scale.set(0.42 * sx, 0.68, 1.0);
+    const ca = add('basal', new THREE.Mesh(caudateGeo, materials.basal), sx);
+    ca.scale.x = sx;
+  }
+  const callosumCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.95, 2.1), new THREE.Vector3(0, 1.55, 1.5), new THREE.Vector3(0, 1.95, 0.4),
+    new THREE.Vector3(0, 1.9, -0.8), new THREE.Vector3(0, 1.5, -1.8), new THREE.Vector3(0, 0.95, -2.3),
+  ]);
+  const callosumGeo = taperedTube(
+    callosumCurve,
+    (t) => 0.15 + 0.1 * Math.pow(Math.abs(2 * t - 1), 4),
+    70, 24,
+    (t) => 5 + 4 * Math.sqrt(Math.sin(Math.PI * t)),
+  );
+  add('callosum', new THREE.Mesh(callosumGeo, materials.callosum), 0);
+
   root.updateMatrixWorld(true);
 
   // Anchors: points on (or in) each region used for labels and signal pathways.
   const ray = new THREE.Raycaster();
-  const surfaceAnchor = (id, origin, dirWorld) => {
+  // Casts a ray through `origin` along `dirWorld` at one region's meshes. Left-side results are
+  // mirrored to +x so every anchor is stored for the right side.
+  const surfaceAnchor = (id, origin, dirWorld, side = 1) => {
     const d = dirWorld.clone().normalize();
     ray.set(origin.clone().addScaledVector(d, 25), d.clone().negate());
-    const targets = regionMeshes[id].filter((m) => m.userData.side >= 0);
+    const targets = regionMeshes[id].filter((m) => m.userData.side === side || m.userData.side === 0);
     const hit = ray.intersectObjects(targets, false)[0];
-    if (!hit) return { pos: origin.clone(), normal: d };
-    const nrm = hit.face.normal.clone().normalize();
-    return { pos: hit.point.clone().addScaledVector(nrm, 0.05), normal: nrm };
+    let pos, nrm;
+    if (!hit) { pos = origin.clone(); nrm = d.clone(); }
+    else { nrm = hit.face.normal.clone().normalize(); pos = hit.point.clone().addScaledVector(nrm, 0.05); }
+    if (side < 0) { pos.x *= -1; nrm.x *= -1; }
+    return { pos, normal: nrm };
+  };
+  const patchCentroid = (mesh) => {
+    const g = mesh.geometry, p = g.attributes.position, ix = g.index.array;
+    const c = new THREE.Vector3();
+    for (let i = 0; i < ix.length; i++) c.add(new THREE.Vector3().fromBufferAttribute(p, ix[i]));
+    return c.divideScalar(ix.length);
   };
 
   const anchors = {};
@@ -293,14 +380,35 @@ export function buildBrain({ detail = 56 } = {}) {
   }
   anchors.cerebellum = surfaceAnchor('cerebellum', new THREE.Vector3(0, -1.7, -2.75), new THREE.Vector3(1, -0.15, -0.55));
   anchors.brainstem = surfaceAnchor('brainstem', new THREE.Vector3(0, -2.2, -0.65), new THREE.Vector3(1, 0, 0.15));
+  for (const r of REGIONS) {
+    if (r.group !== 'area') continue;
+    const side = r.sides ? r.sides[0] : 1;
+    const mesh = regionMeshes[r.id].find((m) => m.userData.side === side);
+    // Use the patch vertex nearest the patch centroid, so strips that curve over the top still get a surface point.
+    const cen = patchCentroid(mesh);
+    const pa = mesh.geometry.attributes.position, na = mesh.geometry.attributes.normal, ix = mesh.geometry.index.array;
+    let best = ix[0], bd = Infinity;
+    for (let i = 0; i < ix.length; i++) {
+      const d = new THREE.Vector3().fromBufferAttribute(pa, ix[i]).distanceToSquared(cen);
+      if (d < bd) { bd = d; best = ix[i]; }
+    }
+    const pos = new THREE.Vector3().fromBufferAttribute(pa, best);
+    const nrm = new THREE.Vector3().fromBufferAttribute(na, best).normalize();
+    pos.addScaledVector(nrm, 0.04);
+    if (side < 0) { pos.x *= -1; nrm.x *= -1; }
+    anchors[r.id] = { pos, normal: nrm };
+  }
   // Deep structures: centre points.
+  anchors.hypothalamus = { pos: new THREE.Vector3(0.28, -0.58, 0.4), normal: null };
+  anchors.basal = { pos: new THREE.Vector3(1.95, 0.1, 0.35), normal: null };
+  anchors.callosum = { pos: new THREE.Vector3(0.5, 1.95, 0.0), normal: null };
   anchors.hippocampus = { pos: new THREE.Vector3(1.9, -0.95, -0.55), normal: null };
   anchors.amygdala = { pos: new THREE.Vector3(1.8, -1.08, 1.2), normal: null };
   anchors.thalamus = { pos: new THREE.Vector3(0.62, 0.32, -0.3), normal: null };
   // Pathway ends for midline structures sit inside the structure rather than on its skin.
   anchors.brainstem.inner = new THREE.Vector3(0, -1.3, -0.45);
   anchors.cerebellum.inner = new THREE.Vector3(0.9, -1.7, -2.75);
-  for (const r of REGIONS) if (r.group === 'cortex') anchors[r.id].inner = anchors[r.id].pos.clone();
+  for (const r of REGIONS) if (r.group === 'cortex' || r.group === 'area') anchors[r.id].inner = anchors[r.id].pos.clone();
 
   return { root, regionMeshes, materials, anchors };
 }

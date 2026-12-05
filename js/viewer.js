@@ -52,6 +52,10 @@ export class BrainViewer {
     this._targets = {};
     this._pathGroups = new Map();
     this._lastT = performance.now();
+    this.areasOn = false;
+    this.userCortex = 1;
+    this.hemi = { 1: true, '-1': true };
+    this.onHover = null;
   }
 
   /** Returns { ok, reason }. Never throws. */
@@ -136,6 +140,32 @@ export class BrainViewer {
 
   setAutoRotate(on) { this.controls.autoRotate = on && !REDUCED; this._dirty = true; }
 
+  setAreas(on) { this.areasOn = on; this._recomputeTargets(); this._dirty = true; }
+
+  setCortexOpacity(v) { this.userCortex = v; this._recomputeTargets(); this._dirty = true; }
+
+  setHemisphere(side, on) {
+    this.hemi[side] = on;
+    for (const m of this.allMeshes) if (m.userData.side === side) m.visible = on;
+    this._dirty = true;
+  }
+
+  setView(name) {
+    const dirs = { home: HOME_DIR.toArray(), leftHome: [-HOME_DIR.x, HOME_DIR.y, HOME_DIR.z], right: [1, 0.05, 0], left: [-1, 0.05, 0], top: [0.001, 1, 0], bottom: [0.15, -1, 0.1], front: [0, 0.08, 1], back: [0, 0.08, -1] };
+    const d = dirs[name];
+    if (!d) return;
+    const t = BRAIN_CENTER.clone();
+    this._flyTo(t.clone().addScaledVector(new THREE.Vector3(...d).normalize(), this._fit()), t, 800);
+  }
+
+  /** Resolves with a PNG blob of the current view (transparent background). */
+  screenshot() {
+    return new Promise((resolve) => {
+      this.renderer.render(this.scene, this.camera);
+      this.canvas.toBlob((b) => resolve(b), 'image/png');
+    });
+  }
+
   resetCamera(animate = true) {
     const pose = this._homePose();
     this._flyTo(pose.pos, pose.target, animate ? 800 : 0);
@@ -178,7 +208,7 @@ export class BrainViewer {
       this._showExternals(new Set());
     }
     this._recomputeTargets();
-    if (home && procId) this.resetCamera(true);
+    if (home && procId) this.setView(PROCESS_BY_ID[procId].view || 'home');
     this._dirty = true;
   }
 
@@ -235,29 +265,41 @@ export class BrainViewer {
 
   _recomputeTargets() {
     const sel = this.selected;
-    const selDeep = sel ? REGION_BY_ID[sel].group === 'deep' : false;
+    const selR = sel ? REGION_BY_ID[sel] : null;
+    const selDeep = !!selR && selR.group === 'deep';
     let cur = new Set(), past = new Set();
     if (this.proc) {
       const steps = PROCESS_BY_ID[this.proc.id].steps;
       cur = new Set(steps[this.proc.step].regions);
       for (let i = 0; i < this.proc.step; i++) for (const r of steps[i].regions) past.add(r);
     }
+    const curHasArea = [...cur].some((id) => REGION_BY_ID[id].group === 'area');
     for (const r of REGIONS) {
       let o = 1, e = 0, pulse = false;
-      const cortex = r.group === 'cortex';
-      if (this.proc) {
+      const g = r.group;
+      if (g === 'area') {
+        o = this.areasOn ? 0.92 : 0;
+        e = this.areasOn ? 0.12 : 0;
+        if (this.proc) {
+          if (cur.has(r.id)) { o = 1; e = 0.5; pulse = true; }
+          else if (past.has(r.id)) o = Math.max(o, 0.6);
+        } else if (sel === r.id) { o = 1; e = 0.5; }
+        else if (sel && this.areasOn) o = 0.5;
+      } else if (this.proc) {
         const isCur = cur.has(r.id), isPast = past.has(r.id);
-        if (cortex) o = isCur ? 0.62 : isPast ? 0.3 : 0.11;
-        else o = isCur ? 1 : isPast ? 0.55 : r.group === 'base' ? 0.3 : 0.2;
+        if (g === 'cortex') {
+          o = isCur ? 0.62 : isPast ? 0.3 : 0.11;
+          if (curHasArea) o = Math.max(o, 0.42);
+        } else o = isCur ? 1 : isPast ? 0.55 : g === 'base' ? 0.3 : 0.2;
         if (isCur) { e = 0.4; pulse = true; }
       } else if (sel) {
         if (r.id === sel) { o = 1; e = 0.42; }
-        else if (cortex) o = selDeep ? 0.1 : 0.3;
+        else if (g === 'cortex') o = selDeep ? 0.1 : selR.group === 'area' ? 0.6 : 0.3;
         else o = selDeep ? 0.34 : 0.32;
-      } else if (this.inside && cortex) {
-        o = CORTEX_GHOST;
+      } else if (g === 'cortex') {
+        o = Math.min(this.userCortex, this.inside ? CORTEX_GHOST : 1);
       }
-      if (this.inside && cortex && o > CORTEX_GHOST && r.id !== sel && !cur.has(r.id)) o = CORTEX_GHOST;
+      if (g === 'cortex' && this.inside && o > CORTEX_GHOST && r.id !== sel && !cur.has(r.id)) o = CORTEX_GHOST;
       if (!this.proc && !sel && this.hovered === r.id) e = Math.max(e, 0.16);
       this._targets[r.id] = { o, e, pulse };
     }
@@ -268,7 +310,7 @@ export class BrainViewer {
     const s = this._vis[id], t = this._targets[id], m = this.brain.materials[id];
     m.opacity = s.o;
     m.transparent = s.o < 0.995;
-    m.depthWrite = s.o > 0.85;
+    m.depthWrite = s.o >= 0.995;
     m.emissiveIntensity = s.e + (t.pulse && !REDUCED ? 0.14 * Math.sin(time * 4) : 0);
     m.visible = s.o > 0.01;
   }
@@ -298,7 +340,8 @@ export class BrainViewer {
         const key = `${from}>${to}`;
         if (byKey.has(key)) { for (const e of byKey.get(key)) e.steps.add(si); continue; }
         const list = [];
-        for (const sx of opts.single ? [1] : [1, -1]) {
+        const limited = [from, to].map((id) => REGION_BY_ID[id] && REGION_BY_ID[id].sides).find(Boolean);
+        for (const sx of opts.single ? [1] : limited || [1, -1]) {
           const A = this._anchorPos(from, sx), B = this._anchorPos(to, sx);
           const mid = A.clone().add(B).multiplyScalar(0.5);
           const len = A.distanceTo(B);
@@ -355,23 +398,26 @@ export class BrainViewer {
     this._ext = {};
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     for (const [id, e] of Object.entries(EXTERNALS)) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), mat);
-      m.position.set(...e.pos);
-      m.visible = false;
-      this.scene.add(m);
-      const el = document.createElement('div');
-      el.className = 'label label--note is-hidden';
-      el.setAttribute('aria-hidden', 'true');
-      el.textContent = e.name;
-      this.labelLayer.appendChild(el);
-      this._ext[id] = { mesh: m, el, pos: m.position.clone() };
+      const items = (e.pos[0] === 0 ? [1] : [1, -1]).map((sx) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), mat);
+        m.position.set(e.pos[0] * sx, e.pos[1], e.pos[2]);
+        m.visible = false;
+        this.scene.add(m);
+        const el = document.createElement('div');
+        el.className = 'label label--note is-hidden';
+        el.setAttribute('aria-hidden', 'true');
+        el.textContent = e.name;
+        this.labelLayer.appendChild(el);
+        return { mesh: m, el, pos: m.position.clone() };
+      });
+      this._ext[id] = { items, on: false };
     }
   }
 
   _showExternals(used) {
     for (const [id, x] of Object.entries(this._ext)) {
       x.on = used.has(id);
-      x.mesh.visible = x.on;
+      for (const it of x.items) it.mesh.visible = x.on;
     }
   }
 
@@ -406,14 +452,20 @@ export class BrainViewer {
       let show = this.labelsOn && this._vis[r.id].o > 0.2;
       let px = 0, py = 0;
       if (show) {
-        if (r.group === 'deep') {
+        const sides = (r.sides || [1, -1]).filter((sd) => this.hemi[sd]);
+        if (!sides.length) show = false;
+        else if (r.group === 'deep') {
           show = this._insideVisible;
-          const pr = new THREE.Vector3(a.pos.x, a.pos.y, a.pos.z), pl = new THREE.Vector3(-a.pos.x, a.pos.y, a.pos.z);
-          const best = cam.distanceTo(pr) <= cam.distanceTo(pl) ? pr : pl;
+          let best = null, bd = Infinity;
+          for (const sx of sides) {
+            const p = new THREE.Vector3(a.pos.x * sx, a.pos.y, a.pos.z);
+            const d = cam.distanceTo(p);
+            if (d < bd) { bd = d; best = p; }
+          }
           [px, py] = proj(best);
         } else {
           let bestScore = -Infinity, bestP = null;
-          for (const sx of [1, -1]) {
+          for (const sx of sides) {
             const p = new THREE.Vector3(a.pos.x * sx, a.pos.y, a.pos.z);
             const n = new THREE.Vector3(a.normal.x * sx, a.normal.y, a.normal.z);
             const score = n.dot(cam.clone().sub(p).normalize());
@@ -436,13 +488,15 @@ export class BrainViewer {
     }
 
     for (const x of Object.values(this._ext)) {
-      let show = !!x.on;
-      if (show) {
-        const [px, py, z] = proj(x.pos);
-        show = z < 1 && px > 0 && px < w && py > 0 && py < h;
-        if (show) x.el.style.transform = `translate(${px.toFixed(1)}px, ${(py - 18).toFixed(1)}px) translate(-50%, -50%)`;
+      for (const it of x.items) {
+        let show = !!x.on;
+        if (show) {
+          const [px, py, z] = proj(it.pos);
+          show = z < 1 && px > 0 && px < w && py > 0 && py < h;
+          if (show) it.el.style.transform = `translate(${px.toFixed(1)}px, ${(py - 18).toFixed(1)}px) translate(-50%, -50%)`;
+        }
+        it.el.classList.toggle('is-hidden', !show);
       }
-      x.el.classList.toggle('is-hidden', !show);
     }
   }
 
@@ -453,10 +507,10 @@ export class BrainViewer {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const solid = this.allMeshes.filter((m) => m.material.visible && this._vis[m.userData.region].o >= 0.45);
+    const solid = this.allMeshes.filter((m) => m.visible && m.material.visible && this._vis[m.userData.region].o >= 0.45);
     let hit = ray.intersectObjects(solid, false)[0];
     if (!hit) {
-      const rest = this.allMeshes.filter((m) => m.material.visible && this._vis[m.userData.region].o >= 0.05 && !solid.includes(m));
+      const rest = this.allMeshes.filter((m) => m.visible && m.material.visible && this._vis[m.userData.region].o >= 0.05 && !solid.includes(m));
       hit = ray.intersectObjects(rest, false)[0];
     }
     return hit ? hit.object.userData.region : null;
@@ -480,6 +534,7 @@ export class BrainViewer {
       const { clientX, clientY } = e;
       hoverTimer = setTimeout(() => {
         const id = this._pick(clientX, clientY);
+        if (this.onHover) this.onHover(id, clientX, clientY);
         if (id !== this.hovered) {
           this.hovered = id;
           this.canvas.style.cursor = id ? 'pointer' : '';
@@ -490,6 +545,7 @@ export class BrainViewer {
     });
     this.canvas.addEventListener('pointerleave', () => {
       clearTimeout(hoverTimer);
+      if (this.onHover) this.onHover(null, 0, 0);
       if (this.hovered) { this.hovered = null; this._recomputeTargets(); this._dirty = true; }
     });
   }

@@ -5,6 +5,7 @@ export const GROUPS = [
   { id: 'cortex', title: 'Cerebrum: the four lobes' },
   { id: 'base', title: 'Hindbrain' },
   { id: 'deep', title: 'Deep structures (inside)' },
+  { id: 'area', title: 'Functional areas on the cortex' },
 ];
 
 /**
@@ -109,7 +110,123 @@ export const REGIONS = [
     ],
     dir: [0, 0, 0], focus: [0.6, 0.3, -0.3], view: [1, 0.55, 0.55], zoom: 0.58,
   },
+  {
+    id: 'hypothalamus', name: 'Hypothalamus', group: 'deep', color: '#ffb36b',
+    location: 'Small region below the thalamus at the base of the brain, just above the pituitary gland.',
+    functions: [
+      'Regulates body temperature, hunger and thirst',
+      'Sets daily sleep\u2013wake rhythms with the body clock',
+      'Controls the pituitary gland, linking the nervous system to hormones',
+      'Drives body responses to stress and emotion',
+    ],
+    dir: [0, 0, 0], focus: [0.3, -0.55, 0.4], view: [1, 0.4, 0.7], zoom: 0.5,
+  },
+  {
+    id: 'basal', name: 'Basal ganglia', group: 'deep', color: '#e07bb8',
+    location: 'Cluster of nuclei deep in each hemisphere, beside and around the thalamus (here: caudate and putamen).',
+    functions: [
+      'Helps start, stop and smooth voluntary movement',
+      'Builds habits and learns from rewards (dopamine)',
+      'Works in loops with the frontal cortex and thalamus',
+    ],
+    dir: [0, 0, 0], focus: [1.6, 0.5, 0.1], view: [1, 0.6, 0.6], zoom: 0.6,
+  },
+  {
+    id: 'callosum', name: 'Corpus callosum', group: 'deep', color: '#cfd6e6',
+    location: 'Thick arched band of nerve fibres in the middle of the brain, between the two hemispheres.',
+    functions: [
+      'Connects the left and right hemispheres',
+      'Lets the two sides share information and coordinate',
+      'Carries hundreds of millions of nerve fibres',
+    ],
+    dir: [0, 0, 0], focus: [0, 1.7, 0], view: [1, 0.5, 0.5], zoom: 0.65,
+  },
+  {
+    id: 'motor', name: 'Primary motor cortex', group: 'area', color: '#2f6bff',
+    location: 'Strip of the frontal lobe just in front of the central sulcus, running over the top of the brain.',
+    functions: [
+      'Sends commands that make muscles move',
+      'Laid out as a body map: hands and face get a large share',
+      'Each side mostly controls the opposite side of the body',
+    ],
+    dir: [0, 0, 0], focus: [1.6, 2.0, 0.6], view: [0.6, 1, 0.5], zoom: 0.65,
+  },
+  {
+    id: 'somatosensory', name: 'Somatosensory cortex', group: 'area', color: '#ffa31a',
+    location: 'Strip of the parietal lobe just behind the central sulcus, next to the motor cortex.',
+    functions: [
+      'Receives touch, pressure, temperature, pain and body position',
+      'Also laid out as a body map, mostly for the opposite side',
+      'Tells you where on your body something happened',
+    ],
+    dir: [0, 0, 0], focus: [1.6, 2.0, -0.2], view: [0.6, 1, -0.2], zoom: 0.65,
+  },
+  {
+    id: 'broca', name: 'Broca\u2019s area', group: 'area', color: '#8fb5ff', sides: [-1],
+    location: 'Lower part of the frontal lobe, usually on the left side (in most people).',
+    functions: [
+      'Helps plan and produce speech',
+      'Supports grammar and sentence building',
+      'Damage can cause halting speech while understanding stays fairly good',
+    ],
+    dir: [0, 0, 0], focus: [-2.6, 0.5, 2.2], view: [-1, 0.3, 0.7], zoom: 0.62,
+  },
+  {
+    id: 'wernicke', name: 'Wernicke\u2019s area', group: 'area', color: '#2fd3a8', sides: [-1],
+    location: 'Back part of the temporal lobe near the parietal lobe, usually on the left side (in most people).',
+    functions: [
+      'Helps you understand spoken and written language',
+      'Links sounds to meanings',
+      'Damage can cause fluent speech that makes little sense',
+    ],
+    dir: [0, 0, 0], focus: [-2.8, 0.1, -1.5], view: [-1, 0.3, -0.5], zoom: 0.62,
+  },
+  {
+    id: 'auditory', name: 'Auditory cortex', group: 'area', color: '#19a98a',
+    location: 'Top of the temporal lobe, partly tucked into the lateral fissure.',
+    functions: [
+      'First cortical stage of hearing',
+      'Analyses pitch, loudness and timing of sounds',
+      'Passes sound information on for speech and music processing',
+    ],
+    dir: [0, 0, 0], focus: [2.9, -0.4, 0.0], view: [1, 0.1, 0.1], zoom: 0.62,
+  },
+  {
+    id: 'visual', name: 'Primary visual cortex', group: 'area', color: '#ff5a2e',
+    location: 'Rear tip of the occipital lobe, extending onto its inner surface.',
+    functions: [
+      'First cortical stage of seeing',
+      'Detects edges, orientation and motion',
+      'Each side processes the opposite half of the visual field',
+    ],
+    dir: [0, 0, 0], focus: [0.8, 0.3, -4.0], view: [0.5, 0.2, -1], zoom: 0.62,
+  },
 ];
+
+const FACTS = {
+  frontal: 'The frontal lobe keeps maturing into the mid-twenties.',
+  parietal: 'Damage to one side can cause neglect, where people ignore half of the space around them.',
+  temporal: 'The famous patient H.M. lost tissue in the medial temporal lobes and could no longer form new long-term memories.',
+  occipital: 'Each side of the occipital lobe processes the opposite half of what both eyes see.',
+  cerebellum: 'It is about a tenth of the brain\u2019s volume but holds most of its neurons.',
+  brainstem: 'Damage here can be life-threatening because it controls breathing and heartbeat.',
+  hippocampus: 'Studies of London taxi drivers found enlarged posterior hippocampi after years of learning the city.',
+  amygdala: 'Despite its \u201cfear centre\u201d reputation, it also responds to positive and surprising events.',
+  thalamus: 'The name comes from the Greek for \u201cinner chamber\u201d.',
+  hypothalamus: 'It connects the nervous system to the hormone system through the pituitary gland.',
+  basal: 'Loss of dopamine-producing neurons that connect to this area underlies Parkinson\u2019s disease.',
+  callosum: 'It is the largest bundle of nerve fibres in the brain.',
+  motor: 'The body map here is called the \u201cmotor homunculus\u201d.',
+  somatosensory: 'Fingertips and lips take up far more space here than the back does.',
+  broca: 'Named after Paul Broca, who studied a patient with severe speech difficulty in 1861.',
+  wernicke: 'Named after Carl Wernicke, who described language-comprehension problems in 1874.',
+  auditory: 'It responds to different pitches in an orderly map, much like piano keys.',
+  visual: 'A small injury here can cause a blind patch in the opposite visual field.',
+};
+for (const r of REGIONS) r.fact = FACTS[r.id];
+
+/** Order for the guided tour. */
+export const TOUR = ['frontal', 'parietal', 'temporal', 'occipital', 'cerebellum', 'brainstem', 'thalamus', 'hypothalamus', 'hippocampus', 'amygdala', 'basal', 'callosum'];
 
 export const REGION_BY_ID = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 
@@ -117,6 +234,7 @@ export const REGION_BY_ID = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 export const EXTERNALS = {
   body: { name: 'Body (via spinal cord)', pos: [0, -4.55, -1.15] },
   eyes: { name: 'Eyes', pos: [1.5, -0.55, 5.5] },
+  ears: { name: 'Ears', pos: [4.7, -0.9, -0.2] },
 };
 
 /**
@@ -272,6 +390,90 @@ export const PROCESSES = [
         regions: ['parietal', 'occipital', 'temporal', 'thalamus', 'frontal'],
         paths: [['parietal', 'occipital', { arc: 0.3 }], ['parietal', 'temporal', { arc: 0.3 }], ['frontal', 'thalamus']],
       },
+    ],
+  },
+  {
+    id: 'language', name: 'Language', color: '#00e5ff', view: 'leftHome',
+    summary: 'Hearing a question and answering out loud.',
+    steps: [
+      { title: 'Sound arrives', text: 'Sound from the ears reaches the thalamus and then the auditory cortex in the temporal lobe.',
+        regions: ['thalamus', 'auditory'], paths: [['ears', 'thalamus', { arc: 0.1 }], ['thalamus', 'auditory', { arc: 0.1 }]] },
+      { title: 'Understanding', text: 'Wernicke\u2019s area links the sounds to word meanings. In most people this happens on the left side.',
+        regions: ['auditory', 'wernicke'], paths: [['auditory', 'wernicke', { arc: 0.1 }]] },
+      { title: 'Planning a reply', text: 'A bundle of fibres carries the meaning forward to Broca\u2019s area, which plans the words and grammar.',
+        regions: ['wernicke', 'broca'], paths: [['wernicke', 'broca', { arc: 0.3 }]] },
+      { title: 'Speaking', text: 'Motor cortex and the brainstem drive the lips, tongue and voice box to produce the sounds.',
+        regions: ['broca', 'motor', 'brainstem'], paths: [['broca', 'motor', { arc: 0.2 }], ['motor', 'brainstem'], ['brainstem', 'body', { single: true, arc: 0 }]] },
+    ],
+  },
+  {
+    id: 'vision', name: 'Vision', color: '#ffb020',
+    summary: 'From light in the eye to recognising and reaching.',
+    steps: [
+      { title: 'Light becomes signals', text: 'The retina turns light into electrical signals that travel along the optic nerves to the thalamus.',
+        regions: ['thalamus'], paths: [['eyes', 'thalamus', { arc: 0.12 }]] },
+      { title: 'First cortical stage', text: 'The thalamus sends the signals to the primary visual cortex at the back of the brain, which picks out edges and motion.',
+        regions: ['thalamus', 'visual'], paths: [['thalamus', 'visual']] },
+      { title: 'Two streams', text: 'Information flows on to the temporal lobe (\u201cwhat is it?\u201d) and the parietal lobe (\u201cwhere is it, how do I reach it?\u201d).',
+        regions: ['visual', 'temporal', 'parietal'], paths: [['visual', 'temporal', { arc: 0.3 }], ['visual', 'parietal', { arc: 0.3 }]] },
+      { title: 'Acting on what you see', text: 'Both streams feed the frontal lobe, which decides what to do, such as picking up the object.',
+        regions: ['temporal', 'parietal', 'frontal', 'motor'], paths: [['temporal', 'frontal', { arc: 0.3 }], ['parietal', 'frontal', { arc: 0.3 }], ['frontal', 'motor', { arc: 0.2 }]] },
+    ],
+  },
+  {
+    id: 'pain', name: 'Pain', color: '#ff2e2e',
+    summary: 'How a sharp stimulus becomes a feeling you can turn up or down.',
+    steps: [
+      { title: 'Alarm from the body', text: 'Pain-sensing nerve endings send signals up the spinal cord to the brainstem.',
+        regions: ['brainstem'], paths: [['body', 'brainstem', { single: true, arc: 0 }]] },
+      { title: 'Relay', text: 'The brainstem and thalamus pass the signal upward.',
+        regions: ['brainstem', 'thalamus'], paths: [['brainstem', 'thalamus', { arc: 0.1 }]] },
+      { title: 'Where and how bad', text: 'The somatosensory cortex locates and grades the pain, while the amygdala and related regions add the unpleasantness.',
+        regions: ['thalamus', 'somatosensory', 'amygdala'], paths: [['thalamus', 'somatosensory'], ['thalamus', 'amygdala', { arc: 0.1 }]] },
+      { title: 'Turning it down', text: 'The frontal lobe and brainstem circuits can dampen incoming pain signals, which is one reason attention and expectation change how much something hurts.',
+        regions: ['frontal', 'brainstem'], paths: [['frontal', 'brainstem']] },
+    ],
+  },
+  {
+    id: 'reward', name: 'Reward and habits', color: '#b8ff3d',
+    summary: 'How rewards shape what you choose to do again.',
+    steps: [
+      { title: 'Better than expected', text: 'Dopamine neurons in the midbrain fire when an outcome turns out better than predicted.',
+        regions: ['brainstem'], paths: [] },
+      { title: 'A teaching signal', text: 'Dopamine is broadcast to the basal ganglia and the frontal lobe.',
+        regions: ['brainstem', 'basal', 'frontal'], paths: [['brainstem', 'basal', { arc: 0.1 }], ['brainstem', 'frontal']] },
+      { title: 'Choices update', text: 'The frontal lobe and basal ganglia adjust how likely you are to repeat the action.',
+        regions: ['frontal', 'basal'], paths: [['frontal', 'basal', { arc: 0.15 }]] },
+      { title: 'Habits form', text: 'With repetition, loops through the basal ganglia and thalamus make the action smoother and more automatic.',
+        regions: ['basal', 'thalamus', 'frontal'], paths: [['basal', 'thalamus', { arc: 0.1 }], ['thalamus', 'frontal']] },
+    ],
+  },
+  {
+    id: 'stress', name: 'Stress response', color: '#ff7a1a',
+    summary: 'The slower hormone side of a threat response.',
+    steps: [
+      { title: 'Threat noticed', text: 'The amygdala flags something as threatening.',
+        regions: ['amygdala'], paths: [['thalamus', 'amygdala', { arc: 0.1 }]] },
+      { title: 'Alarm to the hypothalamus', text: 'The amygdala signals the hypothalamus, which coordinates the body\u2019s stress response.',
+        regions: ['amygdala', 'hypothalamus'], paths: [['amygdala', 'hypothalamus', { arc: 0.1 }]] },
+      { title: 'Hormones released', text: 'The hypothalamus signals the pituitary gland, which triggers the adrenal glands to release cortisol into the blood. This is shown here as one simplified path.',
+        regions: ['hypothalamus'], paths: [['hypothalamus', 'body', { single: true, arc: 0.05 }]] },
+      { title: 'Switching it off', text: 'The hippocampus and frontal lobe help shut the stress response down once the threat has passed.',
+        regions: ['hippocampus', 'frontal', 'hypothalamus'], paths: [['hippocampus', 'hypothalamus', { arc: 0.1 }], ['frontal', 'hypothalamus']] },
+    ],
+  },
+  {
+    id: 'sleep', name: 'Sleep and wake', color: '#8aa0ff',
+    summary: 'How the brain winds down for the night.',
+    steps: [
+      { title: 'The body clock', text: 'A cluster in the hypothalamus keeps a roughly 24-hour rhythm, set mainly by light detected through the eyes.',
+        regions: ['hypothalamus'], paths: [['eyes', 'hypothalamus', { arc: 0.12 }]] },
+      { title: 'Winding down', text: 'Sleep-promoting circuits in the hypothalamus quiet the brainstem systems that keep you alert.',
+        regions: ['hypothalamus', 'brainstem'], paths: [['hypothalamus', 'brainstem', { arc: 0.1 }]] },
+      { title: 'The gate closes', text: 'With alerting signals reduced, the thalamus relays less of the outside world to the cortex.',
+        regions: ['brainstem', 'thalamus'], paths: [['brainstem', 'thalamus', { arc: 0.1 }]] },
+      { title: 'Memory replay', text: 'During sleep the hippocampus and cortex exchange signals that are thought to help stabilise memories.',
+        regions: ['hippocampus', 'temporal', 'frontal'], paths: [['hippocampus', 'temporal', { arc: 0.05 }], ['hippocampus', 'frontal']] },
     ],
   },
 ];
