@@ -6,6 +6,7 @@ export const GROUPS = [
   { id: 'base', title: 'Hindbrain' },
   { id: 'deep', title: 'Deep structures (inside)' },
   { id: 'area', title: 'Functional areas on the cortex' },
+  { id: 'special', title: 'Additional anatomy' },
 ];
 
 /**
@@ -201,6 +202,11 @@ export const REGIONS = [
     ],
     dir: [0, 0, 0], focus: [0.8, 0.3, -4.0], view: [0.5, 0.2, -1], zoom: 0.62,
   },
+  { id: 'pineal', name: 'Pineal gland', group: 'deep', color: '#d58bff', location: 'Small midline endocrine gland behind the thalamus, near the roof of the third ventricle.', functions: ['Releases melatonin, especially in darkness', 'Helps time daily sleep–wake rhythms'], dir: [0, 0, 0], focus: [0, 0.6, -1.35], view: [1, 0.55, 0.55], zoom: 0.5 },
+  { id: 'optic-nerve', name: 'Optic nerves', group: 'special', color: '#ffdf62', location: 'Paired bundles of retinal axons running from each eye toward the optic chiasm.', functions: ['Carry visual signals from each retina', 'At the chiasm, fibres from the nasal half of each retina cross to the opposite side'], dir: [0, 0, 0], focus: [0, 0.1, 2.0], view: [1, 0.2, 0.7], zoom: 0.55 },
+  { id: 'optic-chiasm', name: 'Optic chiasm', group: 'deep', color: '#ffca54', location: 'Midline crossing point just in front of the hypothalamus, where some optic nerve fibres cross.', functions: ['Combines input from both eyes', 'Routes visual-field information to the opposite cerebral hemisphere'], dir: [0, 0, 0], focus: [0, 0.1, 1.1], view: [1, 0.3, 0.65], zoom: 0.5 },
+  { id: 'lgn', name: 'Lateral geniculate nucleus (LGN)', group: 'deep', color: '#f09b47', location: 'Visual relay nucleus on the back of each thalamus.', functions: ['Receives most retinal input after the optic chiasm', 'Relays organised visual signals to primary visual cortex'], dir: [0, 0, 0], focus: [0.9, 0.3, -0.35], view: [1, 0.5, 0.6], zoom: 0.5 },
+  { id: 'gyri', name: 'Major gyri', group: 'special', color: '#ff8eaa', location: 'Raised folds of the cerebral cortex, separated by sulci. The model’s folded surface is stylised.', functions: ['Precentral gyrus: primary motor cortex', 'Postcentral gyrus: primary somatosensory cortex', 'Superior, middle and inferior frontal gyri', 'Superior, middle and inferior temporal gyri', 'Supramarginal and angular gyri; cingulate gyrus; parahippocampal gyrus'], dir: [0, 0, 0], focus: [1.8, 1.1, 0.3], view: [1, 0.6, 0.5], zoom: 0.7 },
 ];
 
 const FACTS = {
@@ -222,6 +228,11 @@ const FACTS = {
   wernicke: 'Named after Carl Wernicke, who described language-comprehension problems in 1874.',
   auditory: 'It responds to different pitches in an orderly map, much like piano keys.',
   visual: 'A small injury here can cause a blind patch in the opposite visual field.',
+  pineal: 'The pineal gland is named for its pinecone-like shape.',
+  'optic-nerve': 'The optic nerve is technically a central nervous system tract, rather than a peripheral nerve.',
+  'optic-chiasm': 'Only some optic nerve fibres cross at the chiasm; this arrangement supports binocular vision.',
+  lgn: 'The LGN preserves information from separate retinal locations in layered maps.',
+  gyri: 'A gyrus is a raised fold; a sulcus is a groove between folds.',
 };
 for (const r of REGIONS) r.fact = FACTS[r.id];
 
@@ -234,6 +245,9 @@ export const REGION_BY_ID = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 export const EXTERNALS = {
   body: { name: 'Body (via spinal cord)', pos: [0, -4.55, -1.15] },
   eyes: { name: 'Eyes', pos: [1.5, -0.55, 5.5] },
+  nose: { name: 'Nasal receptors', pos: [1.0, -0.15, 4.9] },
+  'olfactory-bulb': { name: 'Olfactory bulb', pos: [0.55, -0.05, 3.15] },
+  'olfactory-tract': { name: 'Olfactory tract', pos: [0.65, 0.0, 2.0] },
   ears: { name: 'Ears', pos: [4.7, -0.9, -0.2] },
 };
 
@@ -418,6 +432,33 @@ export const PROCESSES = [
         regions: ['visual', 'temporal', 'parietal'], paths: [['visual', 'temporal', { arc: 0.3 }], ['visual', 'parietal', { arc: 0.3 }]] },
       { title: 'Acting on what you see', text: 'Both streams feed the frontal lobe, which decides what to do, such as picking up the object.',
         regions: ['temporal', 'parietal', 'frontal', 'motor'], paths: [['temporal', 'frontal', { arc: 0.3 }], ['parietal', 'frontal', { arc: 0.3 }], ['frontal', 'motor', { arc: 0.2 }]] },
+    ],
+  },
+  {
+    id: 'visual-pathway', name: 'Visual pathway', color: '#ffb020', summary: 'From retinal signals through the optic nerves and chiasm to the thalamus and visual cortex.',
+    steps: [
+      { title: 'Retina to optic nerves', text: 'Photoreceptors and retinal circuits encode light. Ganglion-cell axons form the optic nerves.', regions: ['optic-nerve'], paths: [['eyes', 'optic-nerve', { arc: 0.05 }]] },
+      { title: 'Crossing at the chiasm', text: 'At the optic chiasm, nasal-retinal fibres cross while temporal-retinal fibres remain on the same side.', regions: ['optic-nerve', 'optic-chiasm'], paths: [['optic-nerve', 'optic-chiasm', { arc: 0.05 }]] },
+      { title: 'Thalamic relay', text: 'Optic tract fibres carry each visual hemifield mainly to the opposite lateral geniculate nucleus of the thalamus.', regions: ['optic-chiasm', 'lgn'], paths: [['optic-chiasm', 'lgn', { arc: 0.05 }]] },
+      { title: 'To visual cortex', text: 'Optic radiations carry LGN output to primary visual cortex in the occipital lobe.', regions: ['lgn', 'visual'], paths: [['lgn', 'visual', { arc: 0.1 }]] },
+    ],
+  },
+  {
+    id: 'olfactory-pathway', name: 'Olfactory pathway', color: '#8fe06f', summary: 'From smell receptors through the olfactory bulb and tract to primary olfactory cortex.',
+    steps: [
+      { title: 'Odour is detected', text: 'Receptors in the upper nasal cavity respond to airborne chemicals and send axons through the cribriform plate.', regions: [], paths: [['nose', 'olfactory-bulb', { arc: 0.05 }]] },
+      { title: 'Olfactory bulb', text: 'The olfactory bulb begins processing the receptor patterns and sends output along the olfactory tract.', regions: [], paths: [['olfactory-bulb', 'olfactory-tract', { arc: 0.05 }]] },
+      { title: 'Primary olfactory cortex', text: 'The tract projects to primary olfactory areas, including piriform cortex and parts of the amygdala.', regions: ['amygdala'], paths: [['olfactory-tract', 'amygdala', { arc: 0.12 }]] },
+      { title: 'Meaning and memory', text: 'Further connections with orbitofrontal and limbic regions help identify odours and link them to memories; the first cortical relay bypasses the thalamus.', regions: ['amygdala', 'hippocampus', 'frontal'], paths: [['amygdala', 'hippocampus', { arc: 0.1 }], ['amygdala', 'frontal', { arc: 0.15 }]] },
+    ],
+  },
+  {
+    id: 'auditory-pathway', name: 'Auditory pathway', color: '#37d9be', summary: 'From the cochlea through brainstem relays and the thalamus to auditory cortex.',
+    steps: [
+      { title: 'Cochlea converts sound', text: 'Hair cells in the cochlea convert vibration into neural signals carried by the auditory nerve.', regions: ['brainstem'], paths: [['ears', 'brainstem', { arc: 0.08 }]] },
+      { title: 'Brainstem relays', text: 'Signals synapse in cochlear nuclei and travel through several brainstem relays; many fibres project to both sides.', regions: ['brainstem'], paths: [] },
+      { title: 'Midbrain and thalamus', text: 'The pathway reaches the inferior colliculus and then the medial geniculate nucleus of the thalamus.', regions: ['brainstem', 'thalamus'], paths: [['brainstem', 'thalamus', { arc: 0.08 }]] },
+      { title: 'Auditory cortex', text: 'Auditory radiations carry signals to primary auditory cortex in the temporal lobe.', regions: ['thalamus', 'auditory'], paths: [['thalamus', 'auditory', { arc: 0.08 }]] },
     ],
   },
   {

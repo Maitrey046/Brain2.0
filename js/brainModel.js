@@ -302,6 +302,7 @@ export function buildBrain({ detail = 56 } = {}) {
   const hippoGeo = taperedTube(hippoCurve, (t) => (0.27 - 0.12 * t) * (1 + 0.1 * Math.sin(t * 34) * (1 - 0.5 * t)), 90, 24);
   const thalGeo = new THREE.SphereGeometry(1, 44, 30);
   const amyGeo = new THREE.SphereGeometry(1, 36, 24);
+  const pinealGeo = new THREE.SphereGeometry(1, 24, 18);
   for (const sx of [1, -1]) {
     const h = add('hippocampus', new THREE.Mesh(hippoGeo, materials.hippocampus), sx);
     h.scale.x = sx;
@@ -341,6 +342,30 @@ export function buildBrain({ detail = 56 } = {}) {
     (t) => 5 + 4 * Math.sqrt(Math.sin(Math.PI * t)),
   );
   add('callosum', new THREE.Mesh(callosumGeo, materials.callosum), 0);
+
+  // Pineal gland and visual structures are deliberately schematic, positioned for visibility.
+  const pineal = add('pineal', new THREE.Mesh(pinealGeo, materials.pineal), 0);
+  pineal.position.set(0, 0.55, -1.35); pineal.scale.set(0.2, 0.24, 0.25);
+  const chiasm = add('optic-chiasm', new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), materials['optic-chiasm']), 0);
+  chiasm.position.set(0, 0.08, 1.05); chiasm.scale.set(0.42, 0.16, 0.18);
+  const lgnGeo = new THREE.SphereGeometry(1, 24, 18);
+  for (const sx of [1, -1]) {
+    const lgn = add('lgn', new THREE.Mesh(lgnGeo, materials.lgn), sx);
+    lgn.position.set(sx * 0.95, 0.3, -0.35); lgn.scale.set(0.24 * sx, 0.22, 0.28);
+    const opticCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 1.45, -0.52, 4.85),
+      new THREE.Vector3(sx * 1.15, -0.25, 3.5),
+      new THREE.Vector3(sx * 0.55, 0.02, 2.05),
+      new THREE.Vector3(sx * 0.18, 0.08, 1.05),
+    ]);
+    add('optic-nerve', new THREE.Mesh(taperedTube(opticCurve, () => 0.075, 42, 12), materials['optic-nerve']), sx);
+  }
+  // The gyri item marks representative raised cortical folds; the cortex itself is fully folded.
+  const gyrusGeo = new THREE.SphereGeometry(1, 24, 14);
+  for (const [x, y, z, sx, sy, sz] of [[1.9, 1.5, 1.0, 0.28, 0.13, 0.75], [1.8, 1.65, -0.7, 0.3, 0.13, 0.75], [2.0, -0.45, -0.5, 0.25, 0.12, 0.8]]) {
+    const fold = add('gyri', new THREE.Mesh(gyrusGeo, materials.gyri), 1);
+    fold.position.set(x, y, z); fold.scale.set(sx, sy, sz);
+  }
 
   root.updateMatrixWorld(true);
 
@@ -405,10 +430,15 @@ export function buildBrain({ detail = 56 } = {}) {
   anchors.hippocampus = { pos: new THREE.Vector3(1.9, -0.95, -0.55), normal: null };
   anchors.amygdala = { pos: new THREE.Vector3(1.8, -1.08, 1.2), normal: null };
   anchors.thalamus = { pos: new THREE.Vector3(0.62, 0.32, -0.3), normal: null };
+  anchors.pineal = { pos: new THREE.Vector3(0, 0.55, -1.35), normal: null };
+  anchors['optic-chiasm'] = { pos: new THREE.Vector3(0, 0.08, 1.05), normal: null };
+  anchors['optic-nerve'] = { pos: new THREE.Vector3(0.95, -0.25, 3.5), normal: new THREE.Vector3(0.2, 0.2, 1).normalize() };
+  anchors.lgn = { pos: new THREE.Vector3(0.95, 0.3, -0.35), normal: null };
+  anchors.gyri = { pos: new THREE.Vector3(1.9, 1.5, 1.0), normal: new THREE.Vector3(1, 0.5, 0.2).normalize() };
   // Pathway ends for midline structures sit inside the structure rather than on its skin.
   anchors.brainstem.inner = new THREE.Vector3(0, -1.3, -0.45);
   anchors.cerebellum.inner = new THREE.Vector3(0.9, -1.7, -2.75);
-  for (const r of REGIONS) if (r.group === 'cortex' || r.group === 'area') anchors[r.id].inner = anchors[r.id].pos.clone();
+  for (const r of REGIONS) if (r.group === 'cortex' || r.group === 'area' || r.group === 'special') anchors[r.id].inner = anchors[r.id].pos.clone();
 
   return { root, regionMeshes, materials, anchors };
 }
