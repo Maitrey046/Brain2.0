@@ -9,14 +9,14 @@ It is a plain static site: no build step, no server, no database, no external 3D
 ## Features
 
 **Anatomy**
-- Selectable anatomy includes the four lobes, cerebellum, brainstem, hippocampus, amygdala, thalamus, hypothalamus, pineal gland, basal ganglia, corpus callosum, major gyri, optic nerves, optic chiasm and lateral geniculate nuclei, plus named functional cortex areas
+- 19 selectable regions: the four lobes, cerebellum, brainstem, hippocampus, amygdala, thalamus, hypothalamus, pineal gland, basal ganglia, corpus callosum, plus cortex areas (primary motor, somatosensory, Broca's, Wernicke's, auditory, primary visual)
 - Click the model, click a label, hover for a name tooltip, search, or use the list; each region has location, functions, a "Did you know?" fact and links to the processes it takes part in
 
 **Processes** (4-step animated sequences with play/pause, back/next, glowing pathways with direction arrows)
-Sensory input, Movement, Memory formation, Emotion, Attention, Language, Vision, Visual pathway, Olfactory pathway, Auditory pathway, Pain, Reward and habits, Stress response, Sleep and wake
+Sensory input, Movement, Memory formation, Emotion, Attention, Language, Vision, Pain, Reward and habits, Stress response, Sleep and wake
 
 **Learning tools**
-- Guided tour through 12 structures
+- Guided tour through 13 structures
 - 10-question quiz ("which region is highlighted?" and "which region does this?")
 - Shareable links: the URL records the selected region or process step, e.g. `#r=hippocampus` or `#p=memory&s=3`
 
